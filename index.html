@@ -51,20 +51,25 @@ td,th{border-bottom:1px solid var(--line);padding:5px}
  <label for="target">هدف ۵۰۰</label><input id="target" value="2:15" inputmode="numeric">
  <label for="sens">حساسیت پارو</label><input id="sens" type="range" min="1" max="9" value="5">
 </div>
+<div class="row"><label for="avgN">میانگین اسپلیت (پارو)</label><input id="avgN" type="number" min="1" max="6" value="3"></div>
+<div class="row"><button id="rawb">دانلود داده خام</button></div>
 <div class="row"><button id="theme">روشن / تیره</button><button id="csv">دانلود تمرین (CSV)</button></div>
 <table><thead><tr><th>لپ</th><th>زمان</th><th>متر</th><th>۵۰۰</th><th>ریت</th></tr></thead><tbody id="laps"></tbody></table>
 <script>
 const $=id=>document.getElementById(id);
 let run=false,sensorsOn=false,ms=0,tick=0,dist=0,count=0,speed=null,lastFix=null,fixAt=0,wake=null,gpsNote='',motionAt=0;
 let lapStart={ms:0,dist:0,count:0},lapN=0,log=[],lastLog=0;
-const strokes=[];let g=null,cov=[[1,0,0],[0,1,0],[0,0,1]],axis=[1,0,0],filt=0,rms=0,armed=false,lastStroke=0,prevT=0;
+const strokes=[];
+let cal=0,sign=0,vf=null,prevV=null,integ=0,cxy=0,cxx=0,cyy=0,cn=0,sSum=0,sT=0,sv=[],raw=[];
+function resetCal(){cal=sign=integ=cxy=cxx=cyy=cn=sSum=sT=0;vf=prevV=speed=null;sv=[];strokes.length=0}
+let g=null,cov=[[1,0,0],[0,1,0],[0,0,1]],axis=[1,0,0],filt=0,rms=0,armed=false,lastStroke=0,prevT=0;
 
 const fmt=s=>{if(!isFinite(s))return'-:--';s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s/60)%60,x=String(s%60).padStart(2,'0');return h?h+':'+String(m).padStart(2,'0')+':'+x:m+':'+x};
 const meters=(a,b)=>{const R=6371000,r=Math.PI/180,x=(b.longitude-a.longitude)*r*Math.cos((a.latitude+b.latitude)*r/2),y=(b.latitude-a.latitude)*r;return Math.hypot(x,y)*R};
 
 function onPos(p){
  const c=p.coords;
- if(c.accuracy>20){gpsNote='دقت GPS ضعیف است (±'+Math.round(c.accuracy)+' متر)';speed=null;lastFix=null;return}
+ if(c.accuracy>20){gpsNote='دقت GPS ضعیف است (±'+Math.round(c.accuracy)+' متر)';speed=vf=prevV=null;lastFix=null;return}
  gpsNote='GPS وصل است (±'+Math.round(c.accuracy)+' متر)';
  let v=c.speed,d=0;
  if(lastFix){
@@ -76,14 +81,24 @@ function onPos(p){
   if(run&&v>0.6&&dt<10)dist+=d;
  }
  lastFix={c,t:p.timestamp};fixAt=Date.now();
- if(v!=null)speed=speed==null?v:speed*0.55+v*0.45;
+ if(run)raw.push(['gps',p.timestamp,c.latitude,c.longitude,c.speed??'',c.accuracy,'','']);
+ if(v==null)return;
+ if(cal>=10&&prevV!=null){
+  const dv=v-prevV;cxy=cxy*0.98+dv*integ;cxx=cxx*0.98+dv*dv;cyy=cyy*0.98+integ*integ;cn++;
+  const q=cxy/(Math.sqrt(cxx*cyy)||1);
+  sign=cn>=10&&Math.abs(q)>0.3?Math.sign(q):0;
+ }
+ prevV=v;integ=0;
+ vf=vf==null||Math.abs(v-vf)>1.5?v:vf+(sign?0.35:0.5)*(v-vf);
+ speed=vf;
 }
 
 function onMotion(e){
  const a=e.accelerationIncludingGravity;
  if(!a||a.x==null)return;
  const t=performance.now(),dt=Math.min((t-prevT)/1000,0.1);prevT=t;motionAt=t;
- const v=[a.x,a.y,a.z];
+ const v=[a.x,a.y,a.z],w=e.rotationRate||{};
+ if(run&&raw.length<600000)raw.push(['imu',Date.now(),a.x,a.y,a.z,w.alpha??'',w.beta??'',w.gamma??'']);
  if(!g){g=v.slice();return}
  const kg=dt/(2+dt);g=g.map((x,i)=>x+kg*(v[i]-x));
  const gn=Math.hypot(...g)||1,u=g.map(x=>x/gn);
@@ -91,12 +106,16 @@ function onMotion(e){
  const up=l[0]*u[0]+l[1]*u[1]+l[2]*u[2];
  l=l.map((x,i)=>x-up*u[i]);
  // محور اصلی حرکت قایق، مستقل از جهت گوشی
- const kc=dt/(6+dt);
+ const kc=cal<10?dt/(6+dt):0;
  for(let i=0;i<3;i++)for(let j=0;j<3;j++)cov[i][j]+=kc*(l[i]*l[j]-cov[i][j]);
  let n=cov.map(r=>r[0]*axis[0]+r[1]*axis[1]+r[2]*axis[2]);
  const len=Math.hypot(...n);
- if(len>1e-6)axis=n.map(x=>x/len);
+ if(cal<10&&len>1e-6)axis=n.map(x=>x/len);
  const s=l[0]*axis[0]+l[1]*axis[1]+l[2]*axis[2];
+ integ+=s*dt;
+ if(vf!=null){if(sign){vf=Math.max(0,vf+sign*s*dt);speed=vf}sSum+=vf*dt;sT+=dt}
+ // چرخش شدید یعنی گوشی دستکاری شده، نه پارو
+ if(Math.hypot(w.alpha||0,w.beta||0,w.gamma||0)>150){armed=false;return}
  filt+=dt/(0.12+dt)*(s-filt);
  rms=Math.sqrt(rms*rms+dt/(4+dt)*(filt*filt-rms*rms));
  const thr=Math.max((10-$('sens').value)*0.08,rms*0.6);
@@ -105,6 +124,9 @@ function onMotion(e){
   armed=false;
   if(lastStroke&&t-lastStroke<5000){strokes.push((t-lastStroke)/1000);if(strokes.length>3)strokes.shift()}else strokes.length=0;
   lastStroke=t;if(run)count++;
+  if(cal<10)cal++;
+  if(sT>0.8&&sT<5){sv.push(sSum/sT);if(sv.length>6)sv.shift()}else sv=[];
+  sSum=sT=0;
  }
 }
 const rate=()=>{if(!strokes.length||performance.now()-lastStroke>5000)return 0;const s=[...strokes].sort((a,b)=>a-b);return 60/s[Math.floor(s.length/2)]};
@@ -113,20 +135,21 @@ function render(){
  const now=Date.now();
  if(run){ms+=now-tick}tick=now;
  if(now-fixAt>4000)speed=null;
- const r=rate(),moving=speed!=null&&speed>0.8,sp=moving?500/speed:NaN;
+ const r=rate(),last=sv.slice(-$('avgN').value),shown=speed==null?null:(r&&last.length?last.reduce((x,y)=>x+y)/last.length:speed),moving=shown!=null&&shown>0.8,sp=moving?500/shown:NaN;
  $('split').textContent=fmt(sp);
  $('spm').textContent=r?Math.round(r):'--';
  $('time').textContent=fmt(ms/1000);
  $('dist').textContent=Math.round(dist);
  $('count').textContent=count;
- $('spd').textContent=speed==null?'-':(speed*3.6).toFixed(1);
- $('dps').textContent=moving&&r?(speed*60/r).toFixed(1):'-';
+ $('spd').textContent=shown==null?'-':(shown*3.6).toFixed(1);
+ $('dps').textContent=moving&&r?(shown*60/r).toFixed(1):'-';
  $('avg').textContent=dist>10?fmt(500*ms/1000/dist):'-:--';
  const m=$('target').value.match(/^(\d+)[:.](\d{1,2})$/),d=$('delta');
  if(m&&moving){const x=Math.round(sp-(+m[1]*60 + +m[2]));d.textContent=(x>0?'+':'')+x+' s';d.style.color=x>0?'var(--bad)':'var(--go)';$('split').style.color=d.style.color}
  else{d.textContent='';$('split').style.color=''}
  if(sensorsOn){
   let s=gpsNote||'در انتظار GPS…';
+  s+=cal<10?' | کالیبره محور: '+cal+'/10 پارو':sign?' | ترکیب حسگرها فعال':' | اسپلیت فعلاً از GPS';
   if(!motionAt||performance.now()-motionAt>3000)s+=' | حسگر حرکت داده‌ای نمی‌دهد';
   $('msg').textContent=s;
  }
@@ -152,7 +175,7 @@ let held=false;
 go.onpointerdown=()=>{held=false;if(run)go.t=setTimeout(()=>{held=true;setRun(false)},900)};
 go.onpointerup=go.onpointerleave=go.onpointercancel=()=>clearTimeout(go.t);
 go.onclick=async()=>{if(held){held=false;return}if(!run){await sensors();if(sensorsOn)setRun(true)}};
-hold($('rst'),()=>{setRun(false);go.textContent='شروع';ms=dist=count=lapN=lastLog=0;lapStart={ms:0,dist:0,count:0};log=[];$('laps').innerHTML=''});
+hold($('rst'),()=>{setRun(false);go.textContent='شروع';ms=dist=count=lapN=lastLog=0;lapStart={ms:0,dist:0,count:0};log=[];raw=[];resetCal();$('laps').innerHTML=''});
 $('lap').onclick=()=>{
  const t=(ms-lapStart.ms)/1000,d=dist-lapStart.dist;
  if(t<1)return;
@@ -163,6 +186,9 @@ $('theme').onclick=()=>{const c=document.documentElement.classList,dark=c.contai
 $('csv').onclick=()=>{
  const text='time_s,distance_m,split_500_s,spm,strokes,lat,lon\n'+log.map(r=>r.join(',')).join('\n');
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'}));a.download='rowing-'+new Date().toISOString().slice(0,10)+'.csv';a.click();
+};
+$('rawb').onclick=()=>{
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['type,time_ms,v1,v2,v3,v4,v5,v6\n'+raw.map(x=>x.join(',')).join('\n')],{type:'text/csv'}));a.download='raw.csv';a.click();
 };
 addEventListener('beforeunload',e=>{if(log.length)e.preventDefault()});
 setInterval(render,250);
