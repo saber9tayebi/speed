@@ -28,9 +28,48 @@ input{width:90px;direction:ltr}
 #msg{font-size:14px;color:var(--dim);margin:6px 0;line-height:1.7}
 table{width:100%;text-align:center;border-collapse:collapse;margin-bottom:12px}
 td,th{border-bottom:1px solid var(--line);padding:5px}
+.bar{position:sticky;bottom:0;background:var(--bg);border-top:2px solid var(--line);margin:auto 0 0;padding:8px 0;flex-wrap:nowrap}
+.bar button{min-height:68px;min-width:0;padding:6px}
+/* ظاهر */
+body{background:linear-gradient(180deg,color-mix(in srgb,#0a84c6 18%,var(--bg)),var(--bg) 45%) var(--bg)}
+.grid{gap:8px;padding-top:8px}
+.c{background:var(--bg);border:2px solid color-mix(in srgb,#0a84c6 55%,var(--bg));border-radius:18px;box-shadow:0 4px 12px #0003}
+.c:first-child{border-top:8px solid #0a84c6}
+.c:nth-child(2){border-top:8px solid #f08c00}
+button{border:0;border-radius:16px;color:#fff;background:linear-gradient(#1684bd,#0b5e8a);box-shadow:0 5px 0 #063c59;font-weight:700;margin-bottom:5px;transition:transform .1s}
+button:active{transform:translateY(4px);box-shadow:0 1px 0 #063c59;filter:brightness(.85)}
+#go{background:linear-gradient(#0a8f4d,#006b38);color:#fff;box-shadow:0 5px 0 #00421f}
+#go.on{background:linear-gradient(#b85c00,#944800);box-shadow:0 5px 0 #5c2c00}
+#rst{background:linear-gradient(#d62f36,#a81118);box-shadow:0 5px 0 #6b070c}
+.bar button{font-size:19px}
+.bar button::before{display:block;font-size:22px;line-height:1.1}
+#go::before{content:"▶"}#go.on::before{content:"❚❚"}#lap::before{content:"⚑"}#rst::before{content:"↺"}
+input{border-radius:12px;border-color:#0a84c6}input[type=range]{accent-color:#0a84c6}
+/* همه چیز در یک صفحه */
+#dash{height:calc(100vh - env(safe-area-inset-top) - env(safe-area-inset-bottom));height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));min-height:420px;flex:none;display:flex;flex-direction:column}
+#dash .grid{flex:1;min-height:0;gap:5px;padding-top:5px;grid-template-rows:minmax(0,2.4fr) minmax(0,1.8fr) repeat(3,minmax(0,1fr))}
+#dash .c{container-type:size;display:flex;flex-direction:column;justify-content:center;align-items:center;min-height:0;overflow:hidden;padding:2px;border-radius:14px}
+#dash small{font-size:13px;line-height:1.3}
+#dash #split{font-size:min(44cqw,62cqh)}
+#dash #delta{font-size:min(8cqw,15cqh);min-height:1em}
+#dash #spm{font-size:min(50cqw,76cqh)}
+#dash .m{font-size:min(27cqw,66cqh)}
+#dash #msg{margin:3px 0;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+#dash .bar{position:static;margin:0;padding:3px 0;border:0;gap:6px}
+#dash .bar button{min-height:58px;font-size:16px;padding:4px}
+#dash .bar button::before{font-size:18px}
+@media(orientation:landscape){
+#dash{min-height:300px}
+#dash .grid{grid-template-columns:repeat(6,1fr);grid-template-rows:minmax(0,2.5fr) repeat(2,minmax(0,1fr))}
+#dash .c{grid-column:span 2}
+#dash .c.w{grid-column:span 3}
+#dash .bar button{min-height:44px}
+#dash .bar button::before{display:inline;margin-inline-end:6px}
+}
 </style>
 </head>
 <body>
+<div id="dash">
 <div class="grid">
  <div class="c w"><small>اسپلیت ۵۰۰ متر</small><div class="num" id="split">-:--</div><div class="num" id="delta"></div></div>
  <div class="c w"><small>ریت (پارو در دقیقه)</small><div class="num" id="spm">--</div></div>
@@ -41,22 +80,42 @@ td,th{border-bottom:1px solid var(--line);padding:5px}
  <div class="c"><small>میانگین ۵۰۰</small><div class="num m" id="avg">-:--</div></div>
  <div class="c"><small>سرعت (km/h)</small><div class="num m" id="spd">-</div></div>
 </div>
-<div class="row">
+<div id="msg">دکمه شروع را بزنید و اجازه موقعیت مکانی و حسگر حرکت را بدهید.</div>
+<div class="row bar">
  <button id="go">شروع</button>
  <button id="lap">ثبت لپ</button>
- <button id="rst">صفر کردن (نگه دارید)</button>
+ <button id="rst">صفر کردن</button>
 </div>
-<div id="msg">دکمه شروع را بزنید و اجازه موقعیت مکانی و حسگر حرکت را بدهید.</div>
+</div>
 <div class="row">
  <label for="target">هدف ۵۰۰</label><input id="target" value="2:15" inputmode="numeric">
  <label for="sens">حساسیت پارو</label><input id="sens" type="range" min="1" max="9" value="5">
 </div>
 <div class="row"><label for="avgN">میانگین اسپلیت (پارو)</label><input id="avgN" type="number" min="1" max="6" value="3"></div>
-<div class="row"><button id="rawb">دانلود داده خام</button></div>
+<div class="row"><button id="rawb">دانلود داده خام</button><button id="lang">English</button></div>
 <div class="row"><button id="theme">روشن / تیره</button><button id="csv">دانلود تمرین (CSV)</button></div>
 <table><thead><tr><th>لپ</th><th>زمان</th><th>متر</th><th>۵۰۰</th><th>ریت</th></tr></thead><tbody id="laps"></tbody></table>
 <script>
 const $=id=>document.getElementById(id);
+const D={
+'اسپید کوچ روئینگ':'Rowing Speed Coach','اسپلیت ۵۰۰ متر':'Split /500 m','ریت (پارو در دقیقه)':'Stroke rate (spm)','زمان':'Time','مسافت (متر)':'Distance (m)','تعداد پارو':'Strokes','متر در هر پارو':'Meters per stroke','میانگین ۵۰۰':'Average /500','سرعت (km/h)':'Speed (km/h)',
+'شروع':'Start','ادامه':'Resume','توقف (نگه دارید)':'Pause (hold)','ثبت لپ':'Lap','صفر کردن':'Reset',
+'دکمه شروع را بزنید و اجازه موقعیت مکانی و حسگر حرکت را بدهید.':'Press Start and allow location and motion sensor access.',
+'هدف ۵۰۰':'Target /500','حساسیت پارو':'Stroke sensitivity','میانگین اسپلیت (پارو)':'Split average (strokes)','دانلود داده خام':'Download raw data','روشن / تیره':'Light / Dark','دانلود تمرین (CSV)':'Download session (CSV)',
+'لپ':'Lap','متر':'m','۵۰۰':'/500','ریت':'Rate',
+'دقت GPS ضعیف است (±':'Weak GPS accuracy (±','GPS وصل است (±':'GPS connected (±',' متر)':' m)',
+'در انتظار GPS…':'Waiting for GPS…',' | کالیبره محور: ':' | Axis calibration: ','/10 پارو':'/10 strokes',' | ترکیب حسگرها فعال':' | Sensor fusion on',' | اسپلیت فعلاً از GPS':' | Split from GPS for now',' | حسگر حرکت داده‌ای نمی‌دهد':' | No motion sensor data',
+'برای کار کردن حسگرها صفحه باید با آدرس https باز شود.':'Open this page over https to use the sensors.',
+'اجازه حسگر حرکت داده نشد؛ ریت محاسبه نمی‌شود.':'Motion access denied; stroke rate will not work.',
+'اجازه موقعیت مکانی داده نشده است':'Location permission denied','سیگنال GPS دریافت نمی‌شود':'No GPS signal'};
+let en=location.hash==='#en';
+const T=s=>en&&D[s.trim()]!==undefined?D[s.trim()]:en&&D[s]!==undefined?D[s]:s;
+function applyLang(){
+ const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+ for(let n;n=w.nextNode();){if(n.parentNode.tagName==='SCRIPT')continue;if(n._fa===undefined){if(!D[n.nodeValue.trim()])continue;n._fa=n.nodeValue.trim()}n.nodeValue=en?D[n._fa]:n._fa}
+ document.documentElement.lang=en?'en':'fa';document.documentElement.dir=en?'ltr':'rtl';
+ document.title=T('اسپید کوچ روئینگ');$('lang').textContent=en?'فارسی':'English';
+}
 let run=false,sensorsOn=false,ms=0,tick=0,dist=0,count=0,speed=null,lastFix=null,fixAt=0,wake=null,gpsNote='',motionAt=0;
 let lapStart={ms:0,dist:0,count:0},lapN=0,log=[],lastLog=0;
 const strokes=[];
@@ -69,8 +128,8 @@ const meters=(a,b)=>{const R=6371000,r=Math.PI/180,x=(b.longitude-a.longitude)*r
 
 function onPos(p){
  const c=p.coords;
- if(c.accuracy>20){gpsNote='دقت GPS ضعیف است (±'+Math.round(c.accuracy)+' متر)';speed=vf=prevV=null;lastFix=null;return}
- gpsNote='GPS وصل است (±'+Math.round(c.accuracy)+' متر)';
+ if(c.accuracy>20){gpsNote=T('دقت GPS ضعیف است (±')+Math.round(c.accuracy)+T(' متر)');speed=vf=prevV=null;lastFix=null;return}
+ gpsNote=T('GPS وصل است (±')+Math.round(c.accuracy)+T(' متر)');
  let v=c.speed,d=0;
  if(lastFix){
   const dt=(p.timestamp-lastFix.t)/1000;
@@ -148,9 +207,9 @@ function render(){
  if(m&&moving){const x=Math.round(sp-(+m[1]*60 + +m[2]));d.textContent=(x>0?'+':'')+x+' s';d.style.color=x>0?'var(--bad)':'var(--go)';$('split').style.color=d.style.color}
  else{d.textContent='';$('split').style.color=''}
  if(sensorsOn){
-  let s=gpsNote||'در انتظار GPS…';
-  s+=cal<10?' | کالیبره محور: '+cal+'/10 پارو':sign?' | ترکیب حسگرها فعال':' | اسپلیت فعلاً از GPS';
-  if(!motionAt||performance.now()-motionAt>3000)s+=' | حسگر حرکت داده‌ای نمی‌دهد';
+  let s=gpsNote||T('در انتظار GPS…');
+  s+=cal<10?T(' | کالیبره محور: ')+cal+T('/10 پارو'):sign?T(' | ترکیب حسگرها فعال'):T(' | اسپلیت فعلاً از GPS');
+  if(!motionAt||performance.now()-motionAt>3000)s+=T(' | حسگر حرکت داده‌ای نمی‌دهد');
   $('msg').textContent=s;
  }
  if(run&&ms-lastLog>=1000){lastLog=ms;log.push([(ms/1000).toFixed(0),dist.toFixed(1),moving?sp.toFixed(1):'',r?r.toFixed(1):'',count,lastFix?lastFix.c.latitude:'',lastFix?lastFix.c.longitude:''])}
@@ -161,21 +220,21 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&sensorsOn
 
 async function sensors(){
  if(sensorsOn)return;
- if(!window.isSecureContext){$('msg').textContent='برای کار کردن حسگرها صفحه باید با آدرس https باز شود.';return}
- try{if(window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission){if(await DeviceMotionEvent.requestPermission()!=='granted')alert('اجازه حسگر حرکت داده نشد؛ ریت محاسبه نمی‌شود.')}}catch(e){}
+ if(!window.isSecureContext){$('msg').textContent=T('برای کار کردن حسگرها صفحه باید با آدرس https باز شود.');return}
+ try{if(window.DeviceMotionEvent&&DeviceMotionEvent.requestPermission){if(await DeviceMotionEvent.requestPermission()!=='granted')alert(T('اجازه حسگر حرکت داده نشد؛ ریت محاسبه نمی‌شود.'))}}catch(e){}
  addEventListener('devicemotion',onMotion);
- if(navigator.geolocation)navigator.geolocation.watchPosition(onPos,e=>{gpsNote=e.code===1?'اجازه موقعیت مکانی داده نشده است':'سیگنال GPS دریافت نمی‌شود'},{enableHighAccuracy:true,maximumAge:0,timeout:15000});
+ if(navigator.geolocation)navigator.geolocation.watchPosition(onPos,e=>{gpsNote=e.code===1?T('اجازه موقعیت مکانی داده نشده است'):T('سیگنال GPS دریافت نمی‌شود')},{enableHighAccuracy:true,maximumAge:0,timeout:15000});
  sensorsOn=true;keepAwake();
 }
 
 function hold(el,fn){let t;el.onpointerdown=()=>t=setTimeout(fn,900);el.onpointerup=el.onpointerleave=el.onpointercancel=()=>clearTimeout(t)}
 const go=$('go');
-function setRun(v){run=v;tick=Date.now();go.textContent=v?'توقف (نگه دارید)':'ادامه'}
+function setRun(v){run=v;tick=Date.now();go.textContent=T(v?'توقف (نگه دارید)':'ادامه')}
 let held=false;
 go.onpointerdown=()=>{held=false;if(run)go.t=setTimeout(()=>{held=true;setRun(false)},900)};
 go.onpointerup=go.onpointerleave=go.onpointercancel=()=>clearTimeout(go.t);
 go.onclick=async()=>{if(held){held=false;return}if(!run){await sensors();if(sensorsOn)setRun(true)}};
-hold($('rst'),()=>{setRun(false);go.textContent='شروع';ms=dist=count=lapN=lastLog=0;lapStart={ms:0,dist:0,count:0};log=[];raw=[];resetCal();$('laps').innerHTML=''});
+hold($('rst'),()=>{setRun(false);go.textContent=T('شروع');ms=dist=count=lapN=lastLog=0;lapStart={ms:0,dist:0,count:0};log=[];raw=[];resetCal();$('laps').innerHTML=''});
 $('lap').onclick=()=>{
  const t=(ms-lapStart.ms)/1000,d=dist-lapStart.dist;
  if(t<1)return;
@@ -191,6 +250,9 @@ $('rawb').onclick=()=>{
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['type,time_ms,v1,v2,v3,v4,v5,v6\n'+raw.map(x=>x.join(',')).join('\n')],{type:'text/csv'}));a.download='raw.csv';a.click();
 };
 addEventListener('beforeunload',e=>{if(log.length)e.preventDefault()});
+$('lang').onclick=()=>{en=!en;history.replaceState(null,'',en?'#en':'#fa');go.textContent=T(run?'توقف (نگه دارید)':ms?'ادامه':'شروع');applyLang()};
+applyLang();
+setInterval(()=>go.classList.toggle('on',run),200);
 setInterval(render,250);
 </script>
 </body>
